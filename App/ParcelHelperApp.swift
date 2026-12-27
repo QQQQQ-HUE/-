@@ -109,10 +109,19 @@ final class ParcelNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let id = response.notification.request.content.userInfo["parcelUUID"] as? String {
+        let userInfo = response.notification.request.content.userInfo
+        if let id = userInfo["parcelUUID"] as? String {
             UserDefaults.standard.set(id, forKey: "native.notification.openParcel")
             DispatchQueue.main.async {
                 NotificationCenter.default.post(name: Notification.Name("ParcelNotificationOpen"), object: nil)
+            }
+        } else if userInfo["examID"] as? String != nil {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(
+                    name: Notification.Name("AcademicNavigationOpen"),
+                    object: nil,
+                    userInfo: ["subTab": "exam"]
+                )
             }
         }
         completionHandler()
@@ -171,6 +180,7 @@ final class ParcelNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
                     if phase == .active {
                         NativeWebAutoSync.shared.resumeForeground()
                         store.persist()
+                        AcademicStore.shared.refreshWidgetSnapshot()
                         ParcelBackgroundRefresh.scheduleNext()
                         clipboardMonitor.checkOnForeground()
                         Task {
@@ -225,7 +235,17 @@ final class ParcelNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
                     }
                 }
                 .onOpenURL { url in
-                    guard url.scheme == "parcelhelper", url.host == "parcel" else { return }
+                    guard url.scheme == "parcelhelper" else { return }
+                    if url.host == "academic" {
+                        let tab = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "tab" })?.value ?? "course"
+                        NotificationCenter.default.post(
+                            name: Notification.Name("AcademicNavigationOpen"),
+                            object: nil,
+                            userInfo: ["subTab": tab]
+                        )
+                        return
+                    }
+                    guard url.host == "parcel" else { return }
                     if url.query?.contains("act=pick") == true,
                        let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "uuid" })?.value {
                         store.markDone(id, done: true)

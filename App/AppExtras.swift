@@ -93,7 +93,7 @@ enum ParcelUpdateVersions {
     func checkOnLaunch() async {
         guard !didCheckOnLaunch else { return }
         didCheckOnLaunch = true
-        guard UserDefaults.standard.object(forKey: Self.autoCheckKey) as? Bool ?? true else { return }
+        guard UserDefaults.standard.object(forKey: Self.autoCheckKey) as? Bool ?? false else { return }
         let succeeded = await check(force: false)
         if succeeded { launchOffer = available }
     }
@@ -440,7 +440,7 @@ struct ParcelLaunchUpdateDialog: View {
 
 struct ParcelUpdatePage: View {
     @StateObject private var update = ParcelUpdateCenter.shared
-    @AppStorage(ParcelUpdateCenter.autoCheckKey) private var autoCheck = true
+    @AppStorage(ParcelUpdateCenter.autoCheckKey) private var autoCheck = false
     @State private var fileToShare: ParcelUpdateShareFile?
     @State private var downloadError: String?
 

@@ -18,8 +18,10 @@ run_swift widget-group Shared/HomeWidgetSnapshot.swift Tests/WidgetGroupTests.sw
 run_swift clipboard App/Parser.swift Tests/ClipboardParserTests.swift
 run_swift douyin Shared/Models.swift App/Parser.swift App/DouyinImport.swift Tests/DouyinParserTests.swift
 run_swift performance Shared/Models.swift Tests/ParcelPerformanceTests.swift
+run_swift academic-schedule Shared/AcademicModels.swift Shared/AcademicImporters.swift Tests/AcademicScheduleTests.swift
 echo "== JD order fixtures =="
 node Tests/JDOrdersHookTests.mjs
 node Tests/CainiaoIdentityPhaseTests.mjs
 node Tests/PddVisibleQRTests.mjs
+node Tests/EduPortalExtractorTests.mjs
 echo "PASS: all offline regression suites"

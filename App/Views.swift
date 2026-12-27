@@ -27,24 +27,53 @@ private enum PH {
 struct MainView: View {
     @AppStorage("native.appearance.color") private var themeColor = "blue"
     @EnvironmentObject private var store: ParcelStore
+    @StateObject private var academicStore = AcademicStore.shared
+    @State private var selectedMainTab = 0
     @State private var notificationParcel: Parcel?
     private func openNotificationParcel() {
         guard let id = UserDefaults.standard.string(forKey: "native.notification.openParcel") else { return }
         UserDefaults.standard.removeObject(forKey: "native.notification.openParcel")
+        selectedMainTab = 0
         notificationParcel = store.snapshot.parcels.first { $0.uuid == id }
     }
     var body: some View {
-        TabView {
-            NavigationStack { PickupHome() }.tabItem { Label("取件", systemImage: "tray.and.arrow.down.fill") }
-            NavigationStack { ParcelsHome() }.tabItem { Label("包裹", systemImage: "shippingbox.fill") }
-            NavigationStack { StatsHome() }.tabItem { Label("统计", systemImage: "chart.bar.fill") }
-            NavigationStack { SettingsHome() }.tabItem { Label("设置", systemImage: "gearshape.fill") }
+        TabView(selection: $selectedMainTab) {
+            NavigationStack {
+                PickupHome(onOpenAcademic: { subTab in
+                    selectedMainTab = 2
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(
+                            name: Notification.Name("AcademicNavigationOpen"),
+                            object: nil,
+                            userInfo: ["subTab": subTab.rawValue]
+                        )
+                    }
+                })
+            }
+            .tabItem { Label("取件", systemImage: "tray.and.arrow.down.fill") }
+            .tag(0)
+            NavigationStack { ParcelsHome() }
+                .tabItem { Label("包裹", systemImage: "shippingbox.fill") }
+                .tag(1)
+            NavigationStack { AcademicHomeView() }
+                .tabItem { Label("学业", systemImage: "graduationcap.fill") }
+                .tag(2)
+            NavigationStack { StatsHome() }
+                .tabItem { Label("统计", systemImage: "chart.bar.fill") }
+                .tag(3)
+            NavigationStack { SettingsHome() }
+                .tabItem { Label("设置", systemImage: "gearshape.fill") }
+                .tag(4)
         }
+        .environmentObject(academicStore)
         .tint(AppTheme.color(themeColor))
         .id(themeColor)
         .onAppear(perform: openNotificationParcel)
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ParcelNotificationOpen"))) { _ in
             openNotificationParcel()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AcademicNavigationOpen"))) { _ in
+            selectedMainTab = 2
         }
         .sheet(item: $notificationParcel) { parcel in
             NavigationStack {
@@ -284,6 +313,7 @@ struct ParcelCell: View {
 private struct PickupGroup: Identifiable { let name: String; let items: [Parcel]; var id: String { name } }
 struct PickupHome: View {
     @EnvironmentObject private var store: ParcelStore
+    var onOpenAcademic: ((AcademicSubTab) -> Void)? = nil
     @State private var refreshing = false
     @State private var refreshNotice: String?
     @State private var batchPickup = false
@@ -346,6 +376,10 @@ struct PickupHome: View {
                 HStack(spacing: 10) {
                     statChip("本月已取", value: "\(monthPicked)", symbol: "checkmark.circle.fill", tint: PH.green)
                     statChip("累计已取", value: "\(picked.count)", symbol: "archivebox.fill", tint: accent)
+                }
+
+                PickupAcademicOverviewCard { subTab in
+                    onOpenAcademic?(subTab)
                 }
 
                 if showTaobaoIdentity || showCainiaoIdentity || showPddIdentity || showJDIdentity {

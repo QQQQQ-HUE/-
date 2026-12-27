@@ -64,5 +64,6 @@ struct PickupActivityWidget: Widget {
     var body: some Widget {
         PickupActivityWidget()
         ParcelHomeWidget()
+        CampusScheduleWidget()
     }
 }
