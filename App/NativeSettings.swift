@@ -213,6 +213,7 @@ private enum IdentityPresentation: String, Identifiable {
 struct IdentityDetailPage: View {
     let title: String
     let platform: String
+    var embeddedInTab: Bool = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var identity: NativeParcelSync.IdentityResult?
     @State private var identityAccountID = ""
@@ -446,11 +447,11 @@ struct IdentityDetailPage: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.top, 22)
+            .padding(.top, embeddedInTab ? 10 : 22)
             .padding(.bottom, 90)
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(title + "身份码")
+        .navigationTitle(embeddedInTab ? "" : (title + "身份码"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

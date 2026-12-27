@@ -40,7 +40,7 @@ struct MainView: View {
         TabView(selection: $selectedMainTab) {
             NavigationStack {
                 PickupHome(onOpenAcademic: { subTab in
-                    selectedMainTab = 2
+                    selectedMainTab = 3
                     DispatchQueue.main.async {
                         NotificationCenter.default.post(
                             name: Notification.Name("AcademicNavigationOpen"),
@@ -52,14 +52,14 @@ struct MainView: View {
             }
             .tabItem { Label("取件", systemImage: "tray.and.arrow.down.fill") }
             .tag(0)
+            NavigationStack { IdentityTabHome() }
+                .tabItem { Label("身份码", systemImage: "qrcode.viewfinder") }
+                .tag(1)
             NavigationStack { ParcelsHome() }
                 .tabItem { Label("包裹", systemImage: "shippingbox.fill") }
-                .tag(1)
+                .tag(2)
             NavigationStack { AcademicHomeView() }
                 .tabItem { Label("学业", systemImage: "graduationcap.fill") }
-                .tag(2)
-            NavigationStack { StatsHome() }
-                .tabItem { Label("统计", systemImage: "chart.bar.fill") }
                 .tag(3)
             NavigationStack { SettingsHome() }
                 .tabItem { Label("设置", systemImage: "gearshape.fill") }
@@ -72,8 +72,11 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ParcelNotificationOpen"))) { _ in
             openNotificationParcel()
         }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("IdentityNavigationOpen"))) { _ in
+            selectedMainTab = 1
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AcademicNavigationOpen"))) { _ in
-            selectedMainTab = 2
+            selectedMainTab = 3
         }
         .sheet(item: $notificationParcel) { parcel in
             NavigationStack {
@@ -382,36 +385,6 @@ struct PickupHome: View {
                     onOpenAcademic?(subTab)
                 }
 
-                if showTaobaoIdentity || showCainiaoIdentity || showPddIdentity || showJDIdentity {
-                    VStack(alignment: .leading, spacing: 10) {
-                        DashboardSection("身份码", subtitle: "到站后快速出示")
-                        HStack(spacing: 9) {
-                            if showTaobaoIdentity { identityButton("淘宝", platform: "taobao") }
-                            if showCainiaoIdentity { identityButton("菜鸟", platform: "cainiao") }
-                            if showPddIdentity { identityButton("拼多多", platform: "pdd") }
-                            if showJDIdentity { identityButton("京东", platform: "jd") }
-                        }
-                        HStack(spacing: 6) {
-                            Image(systemName: "lock.shield")
-                                .foregroundStyle(accent)
-                            Text("身份码快捷入口 · 不影响取件列表")
-                                .foregroundStyle(.secondary)
-                            Spacer(minLength: 4)
-                            NavigationLink {
-                                IdentitySettingsPage()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text("身份码设置")
-                                    Image(systemName: "chevron.right")
-                                }
-                                .fontWeight(.medium)
-                            }
-                        }
-                        .font(.system(size: 11))
-                        .padding(.horizontal, 5)
-                    }
-                }
-
                 if pending.isEmpty {
                     DashboardEmpty(title: "包裹都取完啦", subtitle: "新包裹到站后会出现在这里",
                                    symbol: "checkmark.seal.fill")
@@ -540,6 +513,142 @@ struct PickupHome: View {
         refreshNotice = result.joined(separator: "\n")
     }
 }
+
+struct IdentityTabHome: View {
+    @AppStorage("native.id.taobao.enabled") private var showTaobao = true
+    @AppStorage("native.id.cainiao.enabled") private var showCainiao = true
+    @AppStorage("native.id.pdd.enabled") private var showPdd = true
+    @AppStorage("native.id.jd.enabled") private var showJD = true
+    @AppStorage("native.id.selectedTabPlatform") private var selectedPlatform = "cainiao"
+
+    private let allPlatforms: [(id: String, name: String)] = [
+        ("taobao", "淘宝"),
+        ("cainiao", "菜鸟"),
+        ("pdd", "拼多多"),
+        ("jd", "京东")
+    ]
+
+    private var visiblePlatforms: [(id: String, name: String)] {
+        let filtered = allPlatforms.filter { item in
+            switch item.id {
+            case "taobao": return showTaobao
+            case "cainiao": return showCainiao
+            case "pdd": return showPdd
+            case "jd": return showJD
+            default: return false
+            }
+        }
+        return filtered.isEmpty ? allPlatforms : filtered
+    }
+
+    private var activePlatform: String {
+        if visiblePlatforms.contains(where: { $0.id == selectedPlatform }) {
+            return selectedPlatform
+        }
+        return visiblePlatforms.first?.id ?? "cainiao"
+    }
+
+    private var activeTitle: String {
+        allPlatforms.first(where: { $0.id == activePlatform })?.name ?? "身份码"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("身份码")
+                        .font(.system(size: 32, weight: .bold))
+                    Spacer(minLength: 4)
+                    NavigationLink {
+                        IdentitySettingsPage()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "slider.horizontal.3")
+                            Text("显示设置")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(PH.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    NavigationLink {
+                        PlatformAccountsPage()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "person.badge.key")
+                            Text("账号授权")
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(accent.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 9) {
+                    ForEach(visiblePlatforms, id: \.id) { item in
+                        let isSelected = item.id == activePlatform
+                        Button {
+                            withAnimation(.snappy) {
+                                selectedPlatform = item.id
+                            }
+                        } label: {
+                            VStack(spacing: 5) {
+                                Image("brand_" + item.id)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .scaledToFit()
+                                    .frame(width: 30, height: 30)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                Text(item.name)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(isSelected ? accent : .primary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(isSelected ? accent.opacity(0.12) : PH.card)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(isSelected ? accent : Color.clear, lineWidth: 1.5)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 10)
+            .background(PH.page)
+
+            if activePlatform == "jd" {
+                JDIdentityPage(embeddedInTab: true)
+                    .id("jd")
+            } else {
+                IdentityDetailPage(title: activeTitle, platform: activePlatform, embeddedInTab: true)
+                    .id(activePlatform)
+            }
+        }
+        .background(PH.page)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("IdentityTabSelectPlatform"))) { note in
+            if let platform = note.userInfo?["platform"] as? String,
+               allPlatforms.contains(where: { $0.id == platform }) {
+                selectedPlatform = platform
+            }
+        }
+    }
+}
+
 struct ParcelsHome: View {
     @EnvironmentObject private var store: ParcelStore
     @State private var filter = 0
@@ -705,6 +814,14 @@ struct ParcelsHome: View {
         .scrollContentBackground(.hidden)
         .background(PH.page)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    StatsHome()
+                } label: {
+                    Image(systemName: "chart.bar.fill")
+                }
+                .accessibilityLabel("取件统计")
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -1546,6 +1663,8 @@ struct SettingsHome: View {
                     nativeRow("账号授权", "checkmark.shield.fill", PH.orange) { PlatformAccountsPage() }
                 }
                 settingsGroup {
+                    nativeRow("取件统计", "chart.bar.fill", .indigo) { StatsHome() }
+                    Divider().padding(.leading, 58)
                     nativeRow("快捷指令与自动化", "bolt.fill", PH.orange) { ShortcutsSettingsPage() }
                     Divider().padding(.leading, 58)
                     nativeRow("驿站管理", "building.2.fill", .cyan) { StationsHome() }

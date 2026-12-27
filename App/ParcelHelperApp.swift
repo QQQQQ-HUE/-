@@ -236,6 +236,23 @@ final class ParcelNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
                 }
                 .onOpenURL { url in
                     guard url.scheme == "parcelhelper" else { return }
+                    if url.host == "identity" {
+                        NotificationCenter.default.post(
+                            name: Notification.Name("IdentityNavigationOpen"),
+                            object: nil
+                        )
+                        if let platform = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "platform" })?.value,
+                           !platform.isEmpty {
+                            DispatchQueue.main.async {
+                                NotificationCenter.default.post(
+                                    name: Notification.Name("IdentityTabSelectPlatform"),
+                                    object: nil,
+                                    userInfo: ["platform": platform]
+                                )
+                            }
+                        }
+                        return
+                    }
                     if url.host == "academic" {
                         let tab = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "tab" })?.value ?? "course"
                         NotificationCenter.default.post(

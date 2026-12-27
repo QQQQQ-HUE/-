@@ -70,6 +70,7 @@ private enum JDIdentityState: Equatable {
 }
 
 struct JDIdentityPage: View {
+    var embeddedInTab: Bool = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var accountID = ""
     @State private var state: JDIdentityState = .loading
@@ -197,11 +198,11 @@ struct JDIdentityPage: View {
                             in: RoundedRectangle(cornerRadius: 24))
             }
             .padding(.horizontal, 18)
-            .padding(.top, 22)
+            .padding(.top, embeddedInTab ? 10 : 22)
             .padding(.bottom, 90)
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("京东身份码")
+        .navigationTitle(embeddedInTab ? "" : "京东身份码")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $zoom) { item in
             JDBarcodeFullscreen(bitmap: item.bitmap, onClose: { zoom = nil })
